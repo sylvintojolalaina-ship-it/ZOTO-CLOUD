@@ -255,6 +255,14 @@
 
         </form>
 
+        <div class="switch">
+    <button
+        type="button"
+        onclick="sendPasswordReset()"
+    >
+        Mot de passe oublié ?
+    </button>
+</div>
 
         <div class="switch">
 
@@ -386,6 +394,57 @@
 
     </div>
 
+    <!-- =========================
+         NOUVEAU MOT DE PASSE
+    ========================== -->
+
+    <div id="resetPasswordSection" class="hidden">
+
+        <h2>Nouveau mot de passe</h2>
+
+        <form id="resetPasswordForm">
+
+            <div class="form-group">
+
+                <label for="newPassword">
+                    Nouveau mot de passe
+                </label>
+
+                <input
+                    type="password"
+                    id="newPassword"
+                    minlength="6"
+                    required
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="confirmNewPassword">
+                    Confirmer le nouveau mot de passe
+                </label>
+
+                <input
+                    type="password"
+                    id="confirmNewPassword"
+                    minlength="6"
+                    required
+                >
+
+            </div>
+
+            <button
+                type="submit"
+                class="button primary"
+            >
+                Modifier mon mot de passe
+            </button>
+
+        </form>
+
+    </div>
+
 </div>
 
 
@@ -442,6 +501,59 @@ function showLogin() {
         .className =
         "message";
 
+}
+
+async function sendPasswordReset(){
+
+    if(!supabaseClient){
+        showMessage(
+            "Supabase n'est pas prêt.",
+            "error-message"
+        );
+        return;
+    }
+
+    const email = document
+        .getElementById("loginEmail")
+        .value.trim();
+
+    if(!email){
+        showMessage(
+            "Veuillez saisir votre adresse e-mail.",
+            "error-message"
+        );
+        return;
+    }
+
+    try{
+
+        const { error } =
+            await supabaseClient.auth
+                .resetPasswordForEmail(email, {
+                    redirectTo:
+                        window.location.origin + "/auth.html"
+                });
+
+        if(error){
+            throw error;
+        }
+
+        showMessage(
+            "Si cette adresse est enregistrée, un e-mail de récupération sera envoyé. Vérifiez votre boîte e-mail.",
+            "success-message"
+        );
+
+    }catch(error){
+
+        console.error("RESET ERROR:", error);
+
+        showMessage(
+            error.message ||
+            "Erreur lors de l'envoi de l'e-mail.",
+            "error-message"
+        );
+
+    }
 }
 
 
@@ -510,6 +622,105 @@ async function initSupabase() {
             "Supabase connecté."
         );
 
+          
+
+        supabaseClient.auth.onAuthStateChange(
+            (event, session) => {
+
+                if (event === "PASSWORD_RECOVERY") {
+
+                    document
+                        .getElementById("loginSection")
+                        .classList.add("hidden");
+
+                    document
+                        .getElementById("registerSection")
+                        .classList.add("hidden");
+
+                    document
+                        .getElementById("resetPasswordSection")
+                        .classList.remove("hidden");
+
+                    showMessage(
+                        "Entrez votre nouveau mot de passe.",
+                        "success-message"
+                    );
+
+                }
+
+            }
+        );
+
+        document
+            .getElementById("resetPasswordForm")
+            .addEventListener("submit", async function(e) {
+
+                e.preventDefault();
+
+                const newPassword =
+                    document.getElementById("newPassword").value;
+
+                const confirmNewPassword =
+                    document.getElementById("confirmNewPassword").value;
+
+                if (newPassword.length < 6) {
+                    showMessage(
+                        "Le mot de passe doit contenir au moins 6 caractères.",
+                        "error-message"
+                    );
+                    return;
+                }
+
+                if (newPassword !== confirmNewPassword) {
+                    showMessage(
+                        "Les deux mots de passe ne correspondent pas.",
+                        "error-message"
+                    );
+                    return;
+                }
+
+                try {
+
+                    const { error } =
+                        await supabaseClient.auth.updateUser({
+                            password: newPassword
+                        });
+
+                    if (error) throw error;
+
+                    showMessage(
+                        "Mot de passe modifié avec succès !",
+                        "success-message"
+                    );
+
+                    document
+                        .getElementById("resetPasswordSection")
+                        .classList.add("hidden");
+
+                    document
+                        .getElementById("loginSection")
+                        .classList.remove("hidden");
+
+                    document
+                        .getElementById("resetPasswordForm")
+                        .reset();
+
+                    await supabaseClient.auth.signOut();
+
+                } catch (error) {
+
+                    console.error("UPDATE PASSWORD ERROR:", error);
+
+                    showMessage(
+                        error.message ||
+                        "Impossible de modifier le mot de passe.",
+                        "error-message"
+                    );
+
+                }
+
+            });
+
 
     } catch (error) {
 
@@ -527,6 +738,8 @@ async function initSupabase() {
     }
 
 }
+
+
 
 
 /* ==========================================
